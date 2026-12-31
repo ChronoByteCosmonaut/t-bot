@@ -16,6 +16,7 @@ export type ProductSpec = {
   base_min_size: string;
   base_increment: string;
   quote_increment: string;
+  quote_min_size: string;
   status: string;
 };
 

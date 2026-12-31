@@ -1,17 +1,21 @@
-import { sql } from "../db";
+import { getBotState, sql } from "../db";
 import { getProductSpec } from "../coinbase/market";
 import { computePaperPnl, type PaperFill } from "../engine/pnl";
 
 const PRODUCT_ID = "BTC-EUR";
 
 export async function handleGetPositions(): Promise<Response> {
+  // Show the ledger for the mode the engine is in: paper fills or live fills.
+  const { mode } = await getBotState();
+  const isPaper = mode !== "live";
+
   const fills = await sql<PaperFill[]>`
     SELECT side, base_qty::text AS base_qty, fill_price::text AS fill_price,
            fee_eur::text AS fee_eur
     FROM orders
     WHERE product_id = ${PRODUCT_ID}
-      AND is_paper = true
-      AND status = 'paper_filled'
+      AND is_paper = ${isPaper}
+      AND status = ${isPaper ? "paper_filled" : "filled"}
     ORDER BY created_at ASC, id ASC
   `;
 

@@ -10,8 +10,9 @@ import { engineStatus } from "./status";
 import {
   estimatePaperFeeEur,
   getActiveFeeRates,
-  getOpenPaperBaseQty,
+  getOpenBaseQty,
 } from "./fees";
+import { executeLiveOrder } from "./live";
 
 const PRODUCT_ID = "BTC-EUR";
 const BASE_CURRENCY = "BTC";
@@ -154,22 +155,13 @@ export function startEngineLoop(intervalMs = 60_000) {
       let roundedQty: Decimal;
       let quoteEur: Decimal;
       let feeEur: Decimal;
-      let feeSource: string;
 
       if (action === "sell") {
         const maxSellQty = maxTrade.div(price);
-        const openPaperQty = new Decimal(await getOpenPaperBaseQty(PRODUCT_ID));
-
-        const availableBaseQty = isPaper ? openPaperQty : new Decimal(btcAvail);
-
-        if (!isPaper) {
-          const drift = availableBaseQty.minus(openPaperQty).abs();
-          if (drift.gt(baseInc)) {
-            console.warn(
-              `[engine] balance drift detected: coinbase=${availableBaseQty.toString()} BTC, ledger=${openPaperQty.toString()} BTC`,
-            );
-          }
-        }
+        // Paper sells the paper ledger. Live sells whatever BTC Coinbase reports as available.
+        const availableBaseQty = isPaper
+          ? new Decimal(await getOpenBaseQty(PRODUCT_ID, true))
+          : new Decimal(btcAvail);
 
         roundedQty = Decimal.min(availableBaseQty, maxSellQty)
           .div(baseInc)
@@ -190,11 +182,23 @@ export function startEngineLoop(intervalMs = 60_000) {
           productType: "SPOT",
         });
         feeEur = new Decimal(feeEstimate.feeEur);
-        feeSource = feeEstimate.source;
         quoteEur = Decimal.max(new Decimal(0), grossEur.minus(feeEur));
       } else {
-        const budgetEur = Decimal.min(maxTrade, new Decimal(eurAvail));
+        let budgetEur = Decimal.min(maxTrade, new Decimal(eurAvail));
         if (budgetEur.lte(0)) return;
+
+        if (!isPaper) {
+          // Coinbase rejects quote sizes that aren't on the cent or under the minimum.
+          const quoteInc = new Decimal(spec.quote_increment);
+          const liveQuote = budgetEur.div(quoteInc).floor().mul(quoteInc);
+          if (liveQuote.lt(spec.quote_min_size)) {
+            console.warn(
+              `[engine] skip buy: EUR available ${eurAvail} below quote minimum ${spec.quote_min_size}`,
+            );
+            return;
+          }
+          budgetEur = liveQuote;
+        }
 
         const feeEstimate = await estimatePaperFeeEur({
           quoteEur: budgetEur.toNumber(),
@@ -202,7 +206,6 @@ export function startEngineLoop(intervalMs = 60_000) {
           productType: "SPOT",
         });
         feeEur = new Decimal(feeEstimate.feeEur);
-        feeSource = feeEstimate.source;
 
         const effectiveQuoteEur = Decimal.max(
           new Decimal(0),
@@ -255,10 +258,15 @@ export function startEngineLoop(intervalMs = 60_000) {
       `;
 
       if (inserted.length > 0 && state.mode === "live") {
-        // TODO: POST /api/v3/brokerage/orders with client_order_id
-        console.log(
-          `[engine] live order placement pending for id=${inserted[0]!.id} (qty=${roundedQty.toString()} BTC, est fee=${feeEur.toFixed(6)} EUR, source=${feeSource})`,
-        );
+        // The row is already recorded as pending_live, so a repeat tick cannot send it twice.
+        await executeLiveOrder({
+          id: inserted[0]!.id,
+          clientOrderId,
+          productId: PRODUCT_ID,
+          side: action as "buy" | "sell",
+          quoteSize: action === "buy" ? quoteEur.toFixed(2) : undefined,
+          baseSize: action === "sell" ? roundedQty.toFixed(8) : undefined,
+        });
       }
     } catch (err) {
       console.error("[engine] tick failed:", err);

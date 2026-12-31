@@ -78,8 +78,10 @@ export async function estimatePaperFeeEur(params: {
   };
 }
 
-export async function getOpenPaperBaseQty(
+/** Net base quantity the bot holds, from its own filled orders in the given mode. */
+export async function getOpenBaseQty(
   productId = "BTC-EUR",
+  isPaper = true,
 ): Promise<number> {
   const [row] = await sql<{ net_qty: string | null }[]>`
     SELECT COALESCE(
@@ -94,12 +96,16 @@ export async function getOpenPaperBaseQty(
     )::text AS net_qty
     FROM orders
     WHERE product_id = ${productId}
-      AND is_paper = true
-      AND status = 'paper_filled'
+      AND is_paper = ${isPaper}
+      AND status = ${isPaper ? "paper_filled" : "filled"}
   `;
 
   const n = Number(row?.net_qty ?? "0");
   return Number.isFinite(n) ? Math.max(0, n) : 0;
+}
+
+export function getOpenPaperBaseQty(productId = "BTC-EUR"): Promise<number> {
+  return getOpenBaseQty(productId, true);
 }
 
 export async function reconcileOrderCommissionEur(params: {
