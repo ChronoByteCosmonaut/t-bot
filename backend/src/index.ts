@@ -3,7 +3,9 @@ import { env } from "./config";
 import { getBotState, setBotPaused, sql } from "./db";
 import { verifyBearerToken } from "./auth";
 import { startEngineLoop } from "./engine/loop";
+import { engineStatus } from "./engine/status";
 import { handleGetFees } from "./routes/fees";
+import { handleGetPositions } from "./routes/positions";
 
 const PauseSchema = v.object({ is_paused: v.boolean() });
 
@@ -57,9 +59,22 @@ const server = Bun.serve({
     }
 
     if (url.pathname === "/status" && req.method === "GET") {
-      return Response.json(await getBotState(), {
-        headers: cors(env.DASHBOARD_ORIGIN),
-      });
+      const state = await getBotState();
+      const startedMs = Date.parse(engineStatus.startedAt);
+      return Response.json(
+        {
+          ...state,
+          started_at: engineStatus.startedAt,
+          uptime_s: Math.floor((Date.now() - startedMs) / 1000),
+          last_tick_at: engineStatus.lastTickAt,
+          tick_interval_s: 60,
+        },
+        { headers: cors(env.DASHBOARD_ORIGIN) },
+      );
+    }
+
+    if (url.pathname === "/positions" && req.method === "GET") {
+      return withCors(await handleGetPositions(), env.DASHBOARD_ORIGIN);
     }
 
     if (url.pathname === "/signals" && req.method === "GET") {

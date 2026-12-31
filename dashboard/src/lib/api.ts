@@ -4,6 +4,17 @@ export type BotStatus = {
   is_paused: boolean;
   mode: "paper" | "live";
   max_trade_eur: string;
+  started_at?: string;
+  uptime_s?: number;
+  last_tick_at?: string | null;
+  tick_interval_s?: number;
+};
+
+export type CandlePayload = {
+  candle_start?: string;
+  close?: string;
+  ema9?: string;
+  ema21?: string;
 };
 
 export type SignalRow = {
@@ -12,6 +23,7 @@ export type SignalRow = {
   timeframe: string;
   action: "buy" | "sell" | "hold";
   reason: string | null;
+  raw_payload: CandlePayload | null;
   created_at: string;
 };
 
@@ -25,8 +37,49 @@ export type OrderRow = {
   quote_eur: string;
   base_qty: string;
   fill_price: string | null;
+  fee_eur: string | null;
   created_at: string;
 };
+
+export type PositionsResponse = {
+  product_id: string;
+  open_qty: string;
+  avg_entry: string | null;
+  cost_basis_eur: string;
+  realized_pnl_eur: string;
+  fees_paid_eur: string;
+  trade_count: number;
+  market_price: string | null;
+  market_value_eur: string | null;
+  unrealized_pnl_eur: string | null;
+  total_pnl_eur: string | null;
+  market_error: string | null;
+};
+
+export type FeesResponse = {
+  pricingTier: string | null;
+  rates: {
+    maker: number | null;
+    taker: number | null;
+    makerPct: number | null;
+    takerPct: number | null;
+  };
+  estimateForSampleEur: {
+    notionalEur: number;
+    makerFeeEur: number | null;
+    takerFeeEur: number | null;
+    roundTripTakerEur: number | null;
+  };
+};
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
 async function authedFetch<T>(
   path: string,
@@ -41,7 +94,10 @@ async function authedFetch<T>(
       ...init?.headers,
     },
   });
-  if (!res.ok) throw new Error(`${path} failed (${res.status})`);
+  if (!res.ok) {
+    const label = res.status === 401 ? "unauthorized (token rejected)" : `failed (${res.status})`;
+    throw new ApiError(res.status, `${path} ${label}`);
+  }
   return res.json() as Promise<T>;
 }
 
@@ -54,4 +110,8 @@ export const api = {
     }),
   signals: (token: string) => authedFetch<SignalRow[]>("/signals", token),
   orders: (token: string) => authedFetch<OrderRow[]>("/orders", token),
+  positions: (token: string) => authedFetch<PositionsResponse>("/positions", token),
+  // Writes a fee snapshot on every call, so the dashboard polls it slowly.
+  fees: (token: string) =>
+    authedFetch<FeesResponse>("/api/fees?includeFills=false", token),
 };

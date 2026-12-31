@@ -6,6 +6,7 @@ import {
   getProductSpec,
 } from "../coinbase/market";
 import { getTransactionSummary } from "../coinbase/fees";
+import { engineStatus } from "./status";
 import {
   estimatePaperFeeEur,
   getActiveFeeRates,
@@ -77,6 +78,7 @@ export function startEngineLoop(intervalMs = 60_000) {
   const tick = async () => {
     if (inFlight) return;
     inFlight = true;
+    engineStatus.lastTickAt = new Date().toISOString();
 
     try {
       const state = await getBotState();
