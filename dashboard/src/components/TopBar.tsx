@@ -18,7 +18,7 @@ export function engineState(status: BotStatus | null, now: number): EngineState 
 type Props = {
   email: string;
   status: BotStatus | null;
-  loading: boolean;
+  now: number;
   acting: boolean;
   onRefresh: () => void;
   onTogglePause: () => void;
@@ -28,13 +28,12 @@ type Props = {
 export function TopBar({
   email,
   status,
-  loading,
+  now,
   acting,
   onRefresh,
   onTogglePause,
   onSignOut,
 }: Props) {
-  const now = Date.now();
   const engine = engineState(status, now);
   const mode = status?.mode ?? "paper";
 
@@ -64,8 +63,8 @@ export function TopBar({
       </div>
 
       <div className="actions">
-        <button type="button" className="btn" onClick={onRefresh} disabled={loading}>
-          {loading ? "Refreshing…" : "Refresh"}
+        <button type="button" className="btn" onClick={onRefresh}>
+          Refresh
         </button>
         <button
           type="button"

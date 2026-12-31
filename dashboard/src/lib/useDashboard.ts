@@ -36,14 +36,19 @@ export function useDashboard(token: string) {
   const [positions, setPositions] = useState<PositionsResponse | null>(null);
   const [fees, setFees] = useState<FeesResponse | null>(null);
   const [errors, setErrors] = useState<Partial<Record<Section, string>>>({});
-  const [loading, setLoading] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  // Ticking clock so "last tick" and "updated" labels age without a data refresh.
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(id);
+  }, []);
+
   const refresh = useCallback(async () => {
     if (!token) return;
-    setLoading(true);
     const [s, sig, o, pos] = await Promise.all([
       attempt(api.status(token)),
       attempt(api.signals(token)),
@@ -62,7 +67,6 @@ export function useDashboard(token: string) {
     if (pos.error) next.positions = pos.error;
     setErrors((prev) => ({ ...prev, ...next, fees: prev.fees }));
     setUpdatedAt(Date.now());
-    setLoading(false);
   }, [token]);
 
   const loadFees = useCallback(async () => {
@@ -74,11 +78,15 @@ export function useDashboard(token: string) {
 
   useEffect(() => {
     if (!token) return;
-    void refresh();
-    void loadFees();
+    // Deferred so the first load is a callback, not a synchronous setState in the effect body.
+    const first = setTimeout(() => {
+      void refresh();
+      void loadFees();
+    }, 0);
     const poll = setInterval(() => void refresh(), POLL_MS);
     const feePoll = setInterval(() => void loadFees(), FEES_POLL_MS);
     return () => {
+      clearTimeout(first);
       clearInterval(poll);
       clearInterval(feePoll);
     };
@@ -105,10 +113,10 @@ export function useDashboard(token: string) {
     positions,
     fees,
     errors,
-    loading,
     acting,
     actionError,
     updatedAt,
+    now,
     refresh,
     togglePause,
   };

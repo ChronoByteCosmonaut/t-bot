@@ -1,0 +1,66 @@
+import type { PositionsResponse } from "@/lib/api";
+import { btc, eur, signedEur, toneOf } from "@/lib/format";
+
+function Row({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  tone?: "pos" | "neg" | "default";
+}) {
+  return (
+    <div className="kv">
+      <span className="muted">{label}</span>
+      <span className={`tone-${tone}`}>{value}</span>
+    </div>
+  );
+}
+
+export function PositionCard({
+  positions,
+  error,
+}: {
+  positions: PositionsResponse | null;
+  error?: string;
+}) {
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Paper position</h2>
+        {positions && <span className="muted small">{positions.trade_count} fills</span>}
+      </div>
+
+      {!positions ? (
+        <p className={error ? "banner banner-error" : "empty"}>
+          {error ?? "Loading position…"}
+        </p>
+      ) : (
+        <div className="kvs">
+          <Row label="Open size" value={btc(positions.open_qty)} />
+          <Row label="Market value" value={eur(positions.market_value_eur)} />
+          <Row label="Avg entry" value={eur(positions.avg_entry)} />
+          <Row label="Market price" value={eur(positions.market_price)} />
+          <Row label="Cost basis" value={eur(positions.cost_basis_eur)} />
+          <Row
+            label="Unrealized"
+            value={signedEur(positions.unrealized_pnl_eur)}
+            tone={toneOf(positions.unrealized_pnl_eur)}
+          />
+          <Row
+            label="Realized"
+            value={signedEur(positions.realized_pnl_eur)}
+            tone={toneOf(positions.realized_pnl_eur)}
+          />
+          <Row label="Fees paid" value={eur(positions.fees_paid_eur)} />
+          {positions.market_error && (
+            <p className="banner banner-warn small">
+              Live price unavailable: {positions.market_error}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

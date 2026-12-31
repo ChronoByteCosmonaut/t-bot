@@ -78,11 +78,19 @@ const server = Bun.serve({
     }
 
     if (url.pathname === "/signals" && req.method === "GET") {
+      // The engine writes a row every tick (60s) but a candle only changes every 15m,
+      // so return one row per evaluated candle, newest first.
       const rows = await sql`
         SELECT id, product_id, timeframe, action, reason, raw_payload, created_at
-        FROM signals
+        FROM (
+          SELECT DISTINCT ON (raw_payload->>'candle_start')
+                 id, product_id, timeframe, action, reason, raw_payload, created_at
+          FROM signals
+          WHERE raw_payload->>'candle_start' IS NOT NULL
+          ORDER BY raw_payload->>'candle_start', created_at DESC
+        ) per_candle
         ORDER BY created_at DESC
-        LIMIT 50
+        LIMIT 100
       `;
       return Response.json(rows, { headers: cors(env.DASHBOARD_ORIGIN) });
     }
