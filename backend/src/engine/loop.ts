@@ -91,7 +91,11 @@ export function startEngineLoop(intervalMs = 60_000) {
       const [spec, candles, eurAvail, btcAvail] = await Promise.all([
         getProductSpec(PRODUCT_ID),
         getCandles(PRODUCT_ID, GRANULARITY, LOOKBACK_SECONDS),
-        getAvailableBalance("EUR"),
+        // Paper buys use the per-trade cap, not the real Coinbase EUR balance,
+        // so a live purchase or withdrawal never silently disables paper trading.
+        isPaper
+          ? Promise.resolve(state.max_trade_eur)
+          : getAvailableBalance("EUR"),
         isPaper ? Promise.resolve("0") : getAvailableBalance(BASE_CURRENCY),
       ]);
 
