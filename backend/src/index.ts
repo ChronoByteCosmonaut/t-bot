@@ -30,6 +30,7 @@ function withCors(res: Response, origin: string): Response {
 
 const server = Bun.serve({
   port: env.PORT,
+  hostname: "0.0.0.0",
   async fetch(req) {
     const url = new URL(req.url);
 
