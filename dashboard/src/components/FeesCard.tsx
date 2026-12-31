@@ -5,7 +5,7 @@ export function FeesCard({ fees, error }: { fees: FeesResponse | null; error?: s
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Fees</h2>
+        <h2>Fee config</h2>
         {fees?.pricingTier && <span className="muted small">{fees.pricingTier}</span>}
       </div>
 

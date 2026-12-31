@@ -3,6 +3,14 @@ import { timeOf } from "@/lib/format";
 
 const ROWS = 25;
 
+/** Turns the engine's reason text into a short, scannable label and tone. */
+function crossover(reason: string | null): { label: string; tone: "pos" | "neg" | "muted" } {
+  if (!reason) return { label: "—", tone: "muted" };
+  if (reason.includes("above")) return { label: "EMA 9 crossed above EMA 21", tone: "pos" };
+  if (reason.includes("below")) return { label: "EMA 9 crossed below EMA 21", tone: "neg" };
+  return { label: "No crossover", tone: "muted" };
+}
+
 export function SignalLog({
   signals,
   error,
@@ -16,7 +24,7 @@ export function SignalLog({
 
   return (
     <div className="table-wrap">
-      <table className="table">
+      <table className="table signal-table">
         <thead>
           <tr>
             <th>Candle</th>
@@ -28,18 +36,25 @@ export function SignalLog({
           </tr>
         </thead>
         <tbody>
-          {signals.slice(0, ROWS).map((s) => (
-            <tr key={s.id}>
-              <td className="muted">{timeOf(s.raw_payload?.candle_start ? Number(s.raw_payload.candle_start) : s.created_at)}</td>
-              <td>
-                <span className={`pill pill-${s.action}`}>{s.action}</span>
-              </td>
-              <td className="num">{s.raw_payload?.close ?? "—"}</td>
-              <td className="num">{s.raw_payload?.ema9 ?? "—"}</td>
-              <td className="num">{s.raw_payload?.ema21 ?? "—"}</td>
-              <td className="muted">{s.reason ?? "—"}</td>
-            </tr>
-          ))}
+          {signals.slice(0, ROWS).map((s) => {
+            const reason = crossover(s.reason);
+            return (
+              <tr key={s.id} className={s.action === "hold" ? "row-hold" : "row-cross"}>
+                <td className="muted">
+                  {timeOf(s.raw_payload?.candle_start ? Number(s.raw_payload.candle_start) : s.created_at)}
+                </td>
+                <td>
+                  <span className={`pill pill-${s.action}`}>{s.action}</span>
+                </td>
+                <td className="num">{s.raw_payload?.close ?? "—"}</td>
+                <td className="num">{s.raw_payload?.ema9 ?? "—"}</td>
+                <td className="num">{s.raw_payload?.ema21 ?? "—"}</td>
+                <td>
+                  <span className={`reason reason-${reason.tone}`}>{reason.label}</span>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

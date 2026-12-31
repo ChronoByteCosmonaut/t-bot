@@ -28,7 +28,7 @@ export function PositionCard({
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Paper position</h2>
+        <h2>Position &amp; PnL</h2>
         {positions && <span className="muted small">{positions.trade_count} fills</span>}
       </div>
 

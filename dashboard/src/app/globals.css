@@ -7,7 +7,7 @@
   --border: #1d2631;
   --border-strong: #2a3543;
   --text: #e6edf3;
-  --muted: #8593a4;
+  --muted: #9aa6b5;
   --accent: #58a6ff;
   --pos: #3fb950;
   --neg: #f85149;
@@ -174,7 +174,69 @@ a {
 .side {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 28px;
+}
+
+.chart-legend,
+.kvs,
+.table td,
+.stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.divider {
+  width: 1px;
+  height: 22px;
+  background: var(--border-strong);
+}
+
+.action-group {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-confirm {
+  background: rgba(210, 153, 34, 0.22);
+  border-color: rgba(210, 153, 34, 0.7);
+  color: #f5d27a;
+}
+
+/* Signal log: crossovers stand out, HOLD rows recede. */
+.signal-table th,
+.signal-table td {
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.signal-table td {
+  padding-top: 13px;
+  padding-bottom: 13px;
+}
+
+.row-hold td {
+  opacity: 0.55;
+}
+
+.row-cross td {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.reason {
+  font-size: 13px;
+}
+
+.reason-pos {
+  color: var(--pos);
+  font-weight: 600;
+}
+
+.reason-neg {
+  color: var(--neg);
+  font-weight: 600;
+}
+
+.reason-muted {
+  color: var(--muted);
 }
 
 .card {
@@ -296,7 +358,8 @@ a {
 
 .chart svg {
   width: 100%;
-  height: 240px;
+  height: auto;
+  aspect-ratio: 720 / 340;
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -307,8 +370,16 @@ a {
   stroke-width: 1;
 }
 
+/* Fill comes from the SVG gradient; a CSS fill here would override it. */
 .gap-band {
-  fill: rgba(210, 153, 34, 0.07);
+  cursor: help;
+}
+
+.axis-label {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .line-close,
@@ -367,18 +438,26 @@ a {
   background: currentColor;
 }
 
+/* BUY and SELL are filled and bold so crossovers read at a glance. */
 .pill-pos,
 .pill-buy {
-  color: var(--pos);
-  border-color: rgba(63, 185, 80, 0.4);
-  background: rgba(63, 185, 80, 0.08);
+  color: #5fe07a;
+  border-color: rgba(63, 185, 80, 0.6);
+  background: rgba(63, 185, 80, 0.18);
+  font-weight: 700;
 }
 .pill-neg,
 .pill-sell,
 .pill-live {
-  color: var(--neg);
-  border-color: rgba(248, 81, 73, 0.4);
-  background: rgba(248, 81, 73, 0.08);
+  color: #ff7b72;
+  border-color: rgba(248, 81, 73, 0.6);
+  background: rgba(248, 81, 73, 0.18);
+  font-weight: 700;
+}
+.pill-hold {
+  color: var(--muted);
+  border-color: var(--border);
+  background: transparent;
 }
 .pill-warn {
   color: var(--warn);
@@ -553,10 +632,16 @@ a {
 }
 
 /* ---------- responsive ---------- */
-@media (max-width: 1100px) {
+@media (max-width: 1280px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
   .kpis {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+@media (max-width: 1100px) {
   .grid {
     grid-template-columns: 1fr;
   }

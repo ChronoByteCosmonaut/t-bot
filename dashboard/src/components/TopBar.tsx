@@ -1,7 +1,11 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import type { BotStatus } from "@/lib/api";
 import { ago, uptime } from "@/lib/format";
 
 const STALE_AFTER_MS = 3 * 60_000;
+const CONFIRM_WINDOW_MS = 4_000;
 
 type EngineState = { label: string; tone: "pos" | "warn" | "neg" | "muted" };
 
@@ -36,6 +40,28 @@ export function TopBar({
 }: Props) {
   const engine = engineState(status, now);
   const mode = status?.mode ?? "paper";
+  const paused = status?.is_paused ?? false;
+
+  // Pausing stops the engine, so it takes two clicks. Resuming is immediate.
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    if (!confirming) return;
+    const id = setTimeout(() => setConfirming(false), CONFIRM_WINDOW_MS);
+    return () => clearTimeout(id);
+  }, [confirming]);
+
+  const onPauseClick = () => {
+    if (paused) {
+      onTogglePause();
+      return;
+    }
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
+    onTogglePause();
+  };
 
   return (
     <header className="topbar">
@@ -63,20 +89,25 @@ export function TopBar({
       </div>
 
       <div className="actions">
-        <button type="button" className="btn" onClick={onRefresh}>
-          Refresh
-        </button>
-        <button
-          type="button"
-          className={`btn ${status?.is_paused ? "btn-primary" : "btn-warn"}`}
-          onClick={onTogglePause}
-          disabled={acting || !status}
-        >
-          {status?.is_paused ? "Resume engine" : "Pause engine"}
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={onSignOut} title={email}>
-          Sign out
-        </button>
+        <div className="action-group">
+          <button type="button" className="btn" onClick={onRefresh}>
+            Refresh
+          </button>
+          <button
+            type="button"
+            className={`btn ${paused ? "btn-primary" : "btn-warn"} ${confirming ? "btn-confirm" : ""}`}
+            onClick={onPauseClick}
+            disabled={acting || !status}
+          >
+            {paused ? "Resume engine" : confirming ? "Click again to pause" : "Pause engine"}
+          </button>
+        </div>
+        <span className="divider" aria-hidden />
+        <div className="action-group">
+          <button type="button" className="btn btn-ghost" onClick={onSignOut} title={email}>
+            Sign out
+          </button>
+        </div>
       </div>
     </header>
   );

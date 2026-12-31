@@ -1,8 +1,14 @@
 import type { SignalRow } from "@/lib/api";
+import { timeOf } from "@/lib/format";
 
+// viewBox units. The SVG keeps this aspect ratio, so text and markers never distort.
 const W = 720;
-const H = 240;
-const PAD = 14;
+const H = 340;
+const LEFT = 56; // room for the price axis labels
+const RIGHT = 12;
+const TOP = 14;
+const BOTTOM = 14;
+const TICKS = 4; // grid intervals on the price axis
 
 /** 15m candles. A gap longer than this means the engine was not evaluating. */
 const CANDLE_S = 15 * 60;
@@ -66,19 +72,25 @@ function durationLabel(seconds: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+const signed = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}`;
+
 export function EmaChart({ points }: { points: Point[] }) {
   if (points.length < 2) {
     return <div className="empty">Waiting for enough 15m candles to chart.</div>;
   }
 
   const values = points.flatMap((p) => [p.close, p.ema9, p.ema21]);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || 1;
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  const pad = (rawMax - rawMin || 1) * 0.08;
+  const lo = rawMin - pad;
+  const hi = rawMax + pad;
 
   const { xs, total, gaps } = layout(points);
-  const x = (pos: number) => PAD + (pos / Math.max(total, 1)) * (W - PAD * 2);
-  const y = (v: number) => PAD + (1 - (v - min) / span) * (H - PAD * 2);
+  const x = (pos: number) => LEFT + (pos / Math.max(total, 1)) * (W - LEFT - RIGHT);
+  const y = (v: number) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOTTOM);
+
+  const ticks = Array.from({ length: TICKS + 1 }, (_, i) => lo + (i * (hi - lo)) / TICKS);
 
   // Continuous runs of candles, split wherever an outage sits between them.
   const runs: Array<[number, number]> = [];
@@ -107,41 +119,38 @@ export function EmaChart({ points }: { points: Point[] }) {
         <span><i className="sw sw-ema9" /> EMA 9 {last.ema9.toFixed(2)}</span>
         <span><i className="sw sw-ema21" /> EMA 21 {last.ema21.toFixed(2)}</span>
         <span className={gap >= 0 ? "tone-pos" : "tone-neg"}>
-          Spread {gap >= 0 ? "+" : ""}{gap.toFixed(2)}
+          Spread {signed(gap)}
         </span>
       </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-label="Close price with EMA 9 and EMA 21, with buy and sell markers"
-        preserveAspectRatio="none"
       >
         <defs>
           {/* Brand gradient from the logo mark (mint to blue), faded for background use. */}
           <linearGradient id="gap-brand" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#7ee2b8" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#58a6ff" stopOpacity="0.14" />
+            <stop offset="0%" stopColor="#7ee2b8" stopOpacity="0.07" />
+            <stop offset="100%" stopColor="#58a6ff" stopOpacity="0.07" />
           </linearGradient>
         </defs>
 
-        {[0.25, 0.5, 0.75].map((f) => (
-          <line
-            key={f}
-            x1={PAD}
-            x2={W - PAD}
-            y1={PAD + f * (H - PAD * 2)}
-            y2={PAD + f * (H - PAD * 2)}
-            className="grid-line"
-          />
+        {ticks.map((v) => (
+          <g key={`tick-${v}`}>
+            <line x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} className="grid-line" />
+            <text x={LEFT - 8} y={y(v) + 4} textAnchor="end" className="axis-label">
+              {v.toLocaleString("en-IE", { maximumFractionDigits: 0 })}
+            </text>
+          </g>
         ))}
 
         {gaps.map((g) => (
           <rect
             key={`gap-${g.fromIdx}`}
             x={x(xs[g.fromIdx]!)}
-            y={PAD}
+            y={TOP}
             width={Math.max(x(xs[g.toIdx]!) - x(xs[g.fromIdx]!), 1)}
-            height={H - PAD * 2}
+            height={H - TOP - BOTTOM}
             fill="url(#gap-brand)"
             className="gap-band"
           >
@@ -161,17 +170,23 @@ export function EmaChart({ points }: { points: Point[] }) {
           ),
         )}
 
-        {points.map((p, i) =>
-          p.action === "hold" ? null : (
+        {points.map((p, i) => {
+          if (p.action === "hold") return null;
+          const spread = p.ema9 - p.ema21;
+          return (
             <circle
               key={p.t}
               cx={x(xs[i]!)}
               cy={y(p.close)}
-              r={5}
+              r={7}
               className={`marker marker-${p.action}`}
-            />
-          ),
-        )}
+            >
+              <title>
+                {`${p.action.toUpperCase()} · ${timeOf(p.t)}\nClose ${p.close.toFixed(2)}\nEMA 9 ${p.ema9.toFixed(2)}\nEMA 21 ${p.ema21.toFixed(2)}\nSpread ${signed(spread)}`}
+              </title>
+            </circle>
+          );
+        })}
       </svg>
       {gaps.length > 0 && (
         <p className="muted small">
