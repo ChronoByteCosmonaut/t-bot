@@ -113,4 +113,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`[backend] listening on http://localhost:${server.port}`);
+console.log(`[backend] listening on ${server.url}`);
