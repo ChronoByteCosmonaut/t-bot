@@ -9,6 +9,7 @@ import {
   type PositionsResponse,
   type SignalRow,
 } from "./api";
+import { useSignalStream } from "./useSignalStream";
 
 const POLL_MS = 20_000;
 const FEES_POLL_MS = 10 * 60_000;
@@ -32,6 +33,16 @@ async function attempt<T>(p: Promise<T>): Promise<Attempt<T>> {
 export function useDashboard(token: string) {
   const [status, setStatus] = useState<BotStatus | null>(null);
   const [signals, setSignals] = useState<SignalRow[] | null>(null);
+
+  // A live row replaces the existing row for the same candle, so the list stays one row per candle.
+  const onSignal = useCallback((row: SignalRow) => {
+    setSignals((prev) => {
+      const candle = row.raw_payload?.candle_start;
+      const rest = (prev ?? []).filter((s) => s.raw_payload?.candle_start !== candle);
+      return [row, ...rest].slice(0, 100);
+    });
+  }, []);
+  const signalStream = useSignalStream(token, onSignal);
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [positions, setPositions] = useState<PositionsResponse | null>(null);
   const [fees, setFees] = useState<FeesResponse | null>(null);
@@ -109,6 +120,7 @@ export function useDashboard(token: string) {
   return {
     status,
     signals,
+    signalStream,
     orders,
     positions,
     fees,

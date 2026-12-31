@@ -13,6 +13,7 @@ import {
   getOpenBaseQty,
 } from "./fees";
 import { executeLiveOrder } from "./live";
+import { broadcastSignal } from "../realtime";
 
 const PRODUCT_ID = "BTC-EUR";
 const BASE_CURRENCY = "BTC";
@@ -129,7 +130,7 @@ export function startEngineLoop(intervalMs = 60_000) {
       const evaluatedCandle = orderedCandles[last]!;
       const latestCandle = orderedCandles.at(-1)!;
 
-      await sql`
+      const [signalRow] = await sql`
         INSERT INTO signals (product_id, timeframe, action, reason, raw_payload)
         VALUES (
           ${PRODUCT_ID},
@@ -144,7 +145,11 @@ export function startEngineLoop(intervalMs = 60_000) {
             ema21: slow[last]!.toFixed(2),
           })}::jsonb
         )
+        RETURNING id, product_id, timeframe, action, reason, raw_payload, created_at
       `;
+
+      // Push to live dashboards. Never throws, so the trade logic below is unaffected.
+      broadcastSignal(signalRow);
 
       if (action === "hold") return;
 

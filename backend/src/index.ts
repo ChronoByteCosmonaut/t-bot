@@ -1,7 +1,14 @@
 import * as v from "valibot";
 import { env } from "./config";
 import { getBotState, setBotPaused, sql } from "./db";
-import { verifyBearerToken } from "./auth";
+import { verifyBearerToken, verifyJwt } from "./auth";
+import {
+  attachRealtime,
+  AUTH_TIMEOUT_MS,
+  parseAuthMessage,
+  SIGNAL_TOPIC,
+  type WsData,
+} from "./realtime";
 import { startEngineLoop } from "./engine/loop";
 import { engineStatus } from "./engine/status";
 import { handleGetFees } from "./routes/fees";
@@ -30,11 +37,21 @@ function withCors(res: Response, origin: string): Response {
   });
 }
 
-const server = Bun.serve({
+const server = Bun.serve<WsData>({
   port: env.PORT,
   hostname: "0.0.0.0",
-  async fetch(req) {
+  async fetch(req, srv) {
     const url = new URL(req.url);
+
+    // Live signal stream. Browsers can't set headers on a WebSocket, so the
+    // token is sent as the first message (see websocket.message below).
+    if (url.pathname === "/ws") {
+      if (req.headers.get("origin") !== env.DASHBOARD_ORIGIN) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      if (srv.upgrade(req, { data: { authed: false } })) return undefined;
+      return new Response("Upgrade required", { status: 426 });
+    }
 
     if (req.method === "OPTIONS") {
       return new Response(null, {
@@ -134,6 +151,38 @@ const server = Bun.serve({
       headers: cors(env.DASHBOARD_ORIGIN),
     });
   },
+  websocket: {
+    open(ws) {
+      // Close sockets that never authenticate, so idle connections can't pile up.
+      ws.data.timer = setTimeout(
+        () => ws.close(4001, "auth timeout"),
+        AUTH_TIMEOUT_MS,
+      );
+    },
+    async message(ws, raw) {
+      if (ws.data.authed) return;
+      const token = parseAuthMessage(String(raw));
+      if (!token) {
+        ws.close(4002, "expected auth message");
+        return;
+      }
+      try {
+        await verifyJwt(token);
+      } catch {
+        ws.close(4001, "unauthorized");
+        return;
+      }
+      ws.data.authed = true;
+      clearTimeout(ws.data.timer);
+      ws.subscribe(SIGNAL_TOPIC);
+      ws.send(JSON.stringify({ type: "ready" }));
+    },
+    close(ws) {
+      clearTimeout(ws.data.timer);
+    },
+  },
 });
+
+attachRealtime(server);
 
 console.log(`[BACKEND] listening on ${server.url}`);

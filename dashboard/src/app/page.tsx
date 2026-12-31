@@ -66,8 +66,8 @@ export default function Page() {
     <Dashboard
       email={session.email}
       token={session.token}
-      onTokenChange={setToken}
-      onSignOut={() => void signOut()}
+      onTokenChangeAction={setToken}
+      onSignOutAction={() => void signOut()}
     />
   );
 }

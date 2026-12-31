@@ -14,8 +14,8 @@ import { TopBar } from "./TopBar";
 type Props = {
   email: string;
   token: string;
-  onTokenChange: (token: string) => void;
-  onSignOut: () => void;
+  onTokenChangeAction: (token: string) => void;
+  onSignOutAction: () => void;
 };
 
 function TokenPrompt({ onSubmit }: { onSubmit: (token: string) => void }) {
@@ -43,7 +43,11 @@ function TokenPrompt({ onSubmit }: { onSubmit: (token: string) => void }) {
             autoComplete="off"
           />
         </label>
-        <button type="submit" className="btn btn-primary btn-block" disabled={!value.trim()}>
+        <button
+          type="submit"
+          className="btn btn-primary btn-block"
+          disabled={!value.trim()}
+        >
           Connect
         </button>
       </form>
@@ -51,11 +55,11 @@ function TokenPrompt({ onSubmit }: { onSubmit: (token: string) => void }) {
   );
 }
 
-export function Dashboard({ email, token, onTokenChange, onSignOut }: Props) {
+export function Dashboard({ email, token, onTokenChangeAction, onSignOutAction }: Props) {
   const d = useDashboard(token);
   const { status, positions, signals, fees, errors, now } = d;
 
-  if (!token) return <TokenPrompt onSubmit={onTokenChange} />;
+  if (!token) return <TokenPrompt onSubmit={onTokenChangeAction} />;
 
   const chartPoints = toPoints(signals ?? []);
   const totalPnl = positions?.total_pnl_eur ?? null;
@@ -69,7 +73,7 @@ export function Dashboard({ email, token, onTokenChange, onSignOut }: Props) {
         acting={d.acting}
         onRefresh={() => void d.refresh()}
         onTogglePause={() => void d.togglePause()}
-        onSignOut={onSignOut}
+        onSignOut={onSignOutAction}
       />
 
       {d.actionError && <p className="banner banner-error">{d.actionError}</p>}
@@ -93,12 +97,20 @@ export function Dashboard({ email, token, onTokenChange, onSignOut }: Props) {
         <Stat
           label="Open position"
           value={btc(positions?.open_qty)}
-          sub={positions?.market_value_eur ? `≈ ${eur(positions.market_value_eur)}` : "flat"}
+          sub={
+            positions?.market_value_eur
+              ? `≈ ${eur(positions.market_value_eur)}`
+              : "flat"
+          }
         />
         <Stat
           label="Avg entry"
           value={eur(positions?.avg_entry)}
-          sub={positions?.market_price ? `market ${eur(positions.market_price)}` : undefined}
+          sub={
+            positions?.market_price
+              ? `market ${eur(positions.market_price)}`
+              : undefined
+          }
         />
         <Stat
           label="Fees paid"
@@ -116,13 +128,26 @@ export function Dashboard({ email, token, onTokenChange, onSignOut }: Props) {
         <section className="card">
           <div className="card-head">
             <h2>EMA 9 / 21 · 15m</h2>
-            <span className="muted small">last {chartPoints.length} candles</span>
+            <span className="muted small">
+              last {chartPoints.length} candles
+            </span>
           </div>
           <EmaChart points={chartPoints} />
 
           <div className="card-head sub">
             <h2>Signal log</h2>
-            <span className="muted small">one row per evaluated candle</span>
+            <span className="stream-status">
+              <span
+                className={`pill pill-${d.signalStream === "live" ? "pos" : "warn"}`}
+              >
+                <span className="dot" aria-hidden />{" "}
+                {d.signalStream === "live"
+                  ? "Live"
+                  : d.signalStream === "connecting"
+                    ? "Connecting"
+                    : "Reconnecting"}
+              </span>
+            </span>
           </div>
           <SignalLog signals={signals} error={errors.signals} />
         </section>
@@ -142,7 +167,9 @@ export function Dashboard({ email, token, onTokenChange, onSignOut }: Props) {
       </section>
 
       <footer className="foot muted small">
-        Signed in as {email} · data {ago(d.updatedAt ? new Date(d.updatedAt).toISOString() : null, now)} · polls every 20s
+        Signed in as {email} · data{" "}
+        {ago(d.updatedAt ? new Date(d.updatedAt).toISOString() : null, now)} ·
+        polls every 20s
       </footer>
     </div>
   );
