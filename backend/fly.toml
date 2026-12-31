@@ -3,7 +3,7 @@
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
 
-app = 't-bot'
+app = 't-bot-xa8tka'
 primary_region = 'fra'
 
 [build]
