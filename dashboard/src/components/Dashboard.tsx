@@ -11,6 +11,14 @@ import { SignalLog } from "./SignalLog";
 import { Stat } from "./Stat";
 import { TopBar } from "./TopBar";
 
+type View = "overview" | "signals" | "orders";
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "signals", label: "Signals" },
+  { id: "orders", label: "Orders" },
+];
+
 type Props = {
   email: string;
   token: string;
@@ -58,6 +66,8 @@ function TokenPrompt({ onSubmit }: { onSubmit: (token: string) => void }) {
 export function Dashboard({ email, token, onTokenChangeAction, onSignOutAction }: Props) {
   const d = useDashboard(token);
   const { status, positions, signals, fees, errors, now } = d;
+  const [view, setView] = useState<View>("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   if (!token) return <TokenPrompt onSubmit={onTokenChangeAction} />;
 
@@ -65,16 +75,70 @@ export function Dashboard({ email, token, onTokenChangeAction, onSignOutAction }
   const totalPnl = positions?.total_pnl_eur ?? null;
 
   return (
-    <div className="app">
+    <div className="shell">
+      <button
+        type="button"
+        className="menu-btn"
+        aria-label="Open menu"
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen(true)}
+      >
+        <span aria-hidden />
+        <span aria-hidden />
+        <span aria-hidden />
+      </button>
+      {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden />}
+
+      <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
+        <div className="brand">
+          <div className="brand-mark" aria-hidden>
+            t
+          </div>
+          <div>
+            <div className="brand-name">t-bot</div>
+            <div className="muted small">BTC-EUR · EMA 9/21</div>
+          </div>
+        </div>
+
+        <nav className="side-nav" role="tablist" aria-label="Views">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              role="tab"
+              aria-selected={view === v.id}
+              className={`nav-item ${view === v.id ? "nav-active" : ""}`}
+              onClick={() => {
+                setView(v.id);
+                setMenuOpen(false);
+              }}
+            >
+              {v.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="side-account">
+          <span className="muted small account-email" title={email}>
+            {email}
+          </span>
+          <button type="button" className="btn btn-ghost" onClick={onSignOutAction}>
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      <div className="app">
       <TopBar
-        email={email}
+        title={VIEWS.find((v) => v.id === view)!.label}
         status={status}
         now={now}
         acting={d.acting}
         onRefresh={() => void d.refresh()}
         onTogglePause={() => void d.togglePause()}
-        onSignOut={onSignOutAction}
       />
+
+
 
       {d.actionError && <p className="banner banner-error">{d.actionError}</p>}
       {errors.status && (
@@ -83,6 +147,8 @@ export function Dashboard({ email, token, onTokenChangeAction, onSignOutAction }
         </p>
       )}
 
+      {view === "overview" && (
+        <>
       <section className="kpis">
         <Stat
           label={`Total PnL (${d.status?.mode ?? "paper"})`}
@@ -135,8 +201,19 @@ export function Dashboard({ email, token, onTokenChangeAction, onSignOutAction }
             </span>
           </div>
           <EmaChart points={chartPoints} />
+        </section>
 
-          <div className="card-head sub">
+        <aside className="side">
+          <PositionCard positions={positions} error={errors.positions} />
+          <FeesCard fees={fees} error={errors.fees} />
+        </aside>
+      </div>
+        </>
+      )}
+
+      {view === "signals" && (
+        <section className="card">
+          <div className="card-head">
             <h2>Signal log</h2>
             <span className="stream-status">
               <span
@@ -153,26 +230,27 @@ export function Dashboard({ email, token, onTokenChangeAction, onSignOutAction }
           </div>
           <SignalLog signals={signals} error={errors.signals} />
         </section>
+      )}
 
-        <aside className="side">
-          <PositionCard positions={positions} error={errors.positions} />
-          <FeesCard fees={fees} error={errors.fees} />
-        </aside>
-      </div>
-
-      <section className="card">
-        <div className="card-head">
-          <h2>Orders</h2>
-          <span className="muted small">latest {d.orders?.length ?? 0}</span>
-        </div>
-        <OrdersTable orders={d.orders} error={errors.orders} />
-      </section>
+      {view === "orders" && (
+        <section className="card">
+          <div className="card-head">
+            <h2>Orders</h2>
+            <span className="muted small">latest {d.orders?.length ?? 0}</span>
+          </div>
+          <OrdersTable orders={d.orders} error={errors.orders} />
+        </section>
+      )}
 
       <footer className="foot muted small">
         Signed in as {email} · data{" "}
         {ago(d.updatedAt ? new Date(d.updatedAt).toISOString() : null, now)} ·
         polls every 20s
+        <button type="button" className="btn-link mobile-only" onClick={onSignOutAction}>
+          Sign out
+        </button>
       </footer>
+      </div>
     </div>
   );
 }

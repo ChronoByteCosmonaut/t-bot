@@ -20,23 +20,21 @@ export function engineState(status: BotStatus | null, now: number): EngineState 
 }
 
 type Props = {
-  email: string;
+  title: string;
   status: BotStatus | null;
   now: number;
   acting: boolean;
   onRefresh: () => void;
   onTogglePause: () => void;
-  onSignOut: () => void;
 };
 
 export function TopBar({
-  email,
+  title,
   status,
   now,
   acting,
   onRefresh,
   onTogglePause,
-  onSignOut,
 }: Props) {
   const engine = engineState(status, now);
   const mode = status?.mode ?? "paper";
@@ -65,49 +63,32 @@ export function TopBar({
 
   return (
     <header className="topbar">
-      <div className="brand">
-        <div className="brand-mark" aria-hidden>
-          t
+      <div className="page-head">
+        <h1 className="page-title">{title}</h1>
+        <div className="status-strip">
+          <span className={`pill pill-${mode === "live" ? "live" : "paper"}`}>
+            {mode === "live" ? "LIVE" : "PAPER"}
+          </span>
+          <span className={`pill pill-${engine.tone}`}>
+            <span className="dot" aria-hidden /> {engine.label}
+          </span>
+          <span className="muted small">last tick {ago(status?.last_tick_at, now)}</span>
+          <span className="muted small">uptime {uptime(status?.uptime_s)}</span>
         </div>
-        <div>
-          <div className="brand-name">t-bot</div>
-          <div className="muted small">BTC-EUR · 15m EMA 9/21</div>
-        </div>
-      </div>
-
-      <div className="status-strip">
-        <span className={`pill pill-${mode === "live" ? "live" : "paper"}`}>
-          {mode === "live" ? "LIVE" : "PAPER"}
-        </span>
-        <span className={`pill pill-${engine.tone}`}>
-          <span className="dot" aria-hidden /> {engine.label}
-        </span>
-        <span className="muted small">
-          last tick {ago(status?.last_tick_at, now)}
-        </span>
-        <span className="muted small">uptime {uptime(status?.uptime_s)}</span>
       </div>
 
       <div className="actions">
-        <div className="action-group">
-          <button type="button" className="btn" onClick={onRefresh}>
-            Refresh
-          </button>
-          <button
-            type="button"
-            className={`btn ${paused ? "btn-primary" : "btn-warn"} ${confirming ? "btn-confirm" : ""}`}
-            onClick={onPauseClick}
-            disabled={acting || !status}
-          >
-            {paused ? "Resume engine" : confirming ? "Click again to pause" : "Pause engine"}
-          </button>
-        </div>
-        <span className="divider" aria-hidden />
-        <div className="action-group">
-          <button type="button" className="btn btn-ghost" onClick={onSignOut} title={email}>
-            Sign out
-          </button>
-        </div>
+        <button type="button" className="btn" onClick={onRefresh}>
+          Refresh
+        </button>
+        <button
+          type="button"
+          className={`btn ${paused ? "btn-primary" : "btn-warn"} ${confirming ? "btn-confirm" : ""}`}
+          onClick={onPauseClick}
+          disabled={acting || !status}
+        >
+          {paused ? "Resume engine" : confirming ? "Click again to pause" : "Pause engine"}
+        </button>
       </div>
     </header>
   );
