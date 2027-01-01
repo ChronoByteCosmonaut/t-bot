@@ -3,12 +3,20 @@ import { timeOf } from "@/lib/format";
 
 const ROWS = 25;
 
-/** Turns the engine's reason text into a short, scannable label and tone. */
-function crossover(reason: string | null): { label: string; tone: "pos" | "neg" | "muted" } {
-  if (!reason) return { label: "—", tone: "muted" };
-  if (reason.includes("above")) return { label: "EMA 9 crossed above EMA 21", tone: "pos" };
-  if (reason.includes("below")) return { label: "EMA 9 crossed below EMA 21", tone: "neg" };
-  return { label: "No crossover", tone: "muted" };
+const SKIP_MARK = " · skipped: ";
+
+/** Turns the engine's reason text into a short label, tone and optional skip note. */
+function crossover(reason: string | null): {
+  label: string;
+  tone: "pos" | "neg" | "muted";
+  skipped: string | null;
+} {
+  if (!reason) return { label: "—", tone: "muted", skipped: null };
+  const [base, skip] = reason.split(SKIP_MARK);
+  const skipped = skip ?? null;
+  if (base!.includes("above")) return { label: "EMA 9 crossed above EMA 21", tone: "pos", skipped };
+  if (base!.includes("below")) return { label: "EMA 9 crossed below EMA 21", tone: "neg", skipped };
+  return { label: "No crossover", tone: "muted", skipped };
 }
 
 export function SignalLog({
@@ -51,6 +59,11 @@ export function SignalLog({
                 <td className="num">{s.raw_payload?.ema21 ?? "—"}</td>
                 <td>
                   <span className={`reason reason-${reason.tone}`}>{reason.label}</span>
+                  {reason.skipped && (
+                    <span className="pill pill-warn skip-note" title="The engine did not place an order">
+                      skipped: {reason.skipped}
+                    </span>
+                  )}
                 </td>
               </tr>
             );

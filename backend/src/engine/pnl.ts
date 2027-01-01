@@ -14,15 +14,23 @@ export type PaperPnl = {
   realized_pnl_eur: string;
   fees_paid_eur: string;
   trade_count: number;
+  /** BTC sold that the bot never bought (e.g. pre-existing holdings). No cost basis. */
+  no_basis_sold_qty: string;
+  /** Net proceeds from those sales, excluded from realized PnL. */
+  no_basis_sales_eur: string;
 };
 
-// Average-cost accounting over paper fills in chronological order.
+// Average-cost accounting over fills in chronological order.
 // Buy cost includes the buy fee; sell proceeds are net of the sell fee.
+// A sell larger than the bot's own position is split: the bot-owned part
+// feeds realized PnL, the rest has no cost basis and is reported separately.
 export function computePaperPnl(fills: PaperFill[]): PaperPnl {
   let qty = new Decimal(0);
   let cost = new Decimal(0);
   let realized = new Decimal(0);
   let fees = new Decimal(0);
+  let noBasisQty = new Decimal(0);
+  let noBasisEur = new Decimal(0);
 
   for (const f of fills) {
     const q = new Decimal(f.base_qty);
@@ -37,11 +45,19 @@ export function computePaperPnl(fills: PaperFill[]): PaperPnl {
     }
 
     const avg = qty.gt(0) ? cost.div(qty) : new Decimal(0);
-    const sellQty = Decimal.min(q, qty);
-    const costRemoved = avg.mul(sellQty);
-    const proceeds = sellQty.mul(px).minus(fee);
-    realized = realized.plus(proceeds).minus(costRemoved);
-    qty = qty.minus(sellQty);
+    const knownQty = Decimal.min(q, qty);
+    const unknownQty = q.minus(knownQty);
+
+    // Share the sell fee between the two parts in proportion to quantity.
+    const knownFee = q.gt(0) ? fee.mul(knownQty).div(q) : new Decimal(0);
+    const unknownFee = fee.minus(knownFee);
+
+    const costRemoved = avg.mul(knownQty);
+    realized = realized.plus(knownQty.mul(px).minus(knownFee)).minus(costRemoved);
+    noBasisQty = noBasisQty.plus(unknownQty);
+    noBasisEur = noBasisEur.plus(unknownQty.mul(px).minus(unknownFee));
+
+    qty = qty.minus(knownQty);
     cost = cost.minus(costRemoved);
   }
 
@@ -57,5 +73,7 @@ export function computePaperPnl(fills: PaperFill[]): PaperPnl {
     realized_pnl_eur: realized.toFixed(2),
     fees_paid_eur: fees.toFixed(2),
     trade_count: fills.length,
+    no_basis_sold_qty: noBasisQty.toFixed(12),
+    no_basis_sales_eur: noBasisEur.toFixed(2),
   };
 }

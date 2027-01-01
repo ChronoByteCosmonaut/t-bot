@@ -54,6 +54,11 @@ export type PositionsResponse = {
   unrealized_pnl_eur: string | null;
   total_pnl_eur: string | null;
   market_error: string | null;
+  holding_qty: string;
+  pre_existing_qty: string;
+  no_basis_sold_qty: string;
+  no_basis_sales_eur: string;
+  holding_error: string | null;
 };
 
 export type FeesResponse = {

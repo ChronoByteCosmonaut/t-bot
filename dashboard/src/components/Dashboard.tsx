@@ -85,7 +85,7 @@ export function Dashboard({ email, token, onTokenChangeAction, onSignOutAction }
 
       <section className="kpis">
         <Stat
-          label="Total PnL (paper)"
+          label={`Total PnL (${d.status?.mode ?? "paper"})`}
           value={signedEur(totalPnl)}
           sub={
             positions
@@ -96,11 +96,13 @@ export function Dashboard({ email, token, onTokenChangeAction, onSignOutAction }
         />
         <Stat
           label="Open position"
-          value={btc(positions?.open_qty)}
+          value={btc(positions?.holding_qty ?? positions?.open_qty)}
           sub={
-            positions?.market_value_eur
-              ? `≈ ${eur(positions.market_value_eur)}`
-              : "flat"
+            positions && Number(positions.pre_existing_qty) > 0
+              ? `incl. ${btc(positions.pre_existing_qty)} pre-existing`
+              : positions?.market_value_eur
+                ? `≈ ${eur(positions.market_value_eur)}`
+                : "flat"
           }
         />
         <Stat

@@ -76,6 +76,16 @@ async function maybeRefreshFeeSnapshot(productType = "SPOT"): Promise<void> {
   }
 }
 
+/** Records why a signal produced no order, so the dashboard can show it. Never throws. */
+async function markSkipped(signalId: string | number, why: string): Promise<void> {
+  console.warn(`[engine] skipped: ${why}`);
+  try {
+    await sql`UPDATE signals SET reason = reason || ${` · skipped: ${why}`} WHERE id = ${signalId}`;
+  } catch (err) {
+    console.error("[engine] could not record skip:", err);
+  }
+}
+
 export function startEngineLoop(intervalMs = 60_000) {
   const tick = async () => {
     if (inFlight) return;
@@ -177,6 +187,7 @@ export function startEngineLoop(intervalMs = 60_000) {
           console.warn(
             `[engine] skip sell: available ${isPaper ? "paper" : "live"} qty ${availableBaseQty.toString()} < min ${spec.base_min_size}`,
           );
+          await markSkipped(signalRow.id, "no BTC to sell");
           return;
         }
 
@@ -190,7 +201,10 @@ export function startEngineLoop(intervalMs = 60_000) {
         quoteEur = Decimal.max(new Decimal(0), grossEur.minus(feeEur));
       } else {
         let budgetEur = Decimal.min(maxTrade, new Decimal(eurAvail));
-        if (budgetEur.lte(0)) return;
+        if (budgetEur.lte(0)) {
+          await markSkipped(signalRow.id, "no EUR available");
+          return;
+        }
 
         if (!isPaper) {
           // Coinbase rejects quote sizes that aren't on the cent or under the minimum.
@@ -200,6 +214,7 @@ export function startEngineLoop(intervalMs = 60_000) {
             console.warn(
               `[engine] skip buy: EUR available ${eurAvail} below quote minimum ${spec.quote_min_size}`,
             );
+            await markSkipped(signalRow.id, `EUR below ${spec.quote_min_size} minimum`);
             return;
           }
           budgetEur = liveQuote;
@@ -226,6 +241,7 @@ export function startEngineLoop(intervalMs = 60_000) {
           console.warn(
             `[engine] qty ${roundedQty} below base_min_size ${spec.base_min_size}`,
           );
+          await markSkipped(signalRow.id, "amount below minimum size");
           return;
         }
 
