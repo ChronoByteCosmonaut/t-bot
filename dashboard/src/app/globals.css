@@ -1452,3 +1452,8 @@ body {
   justify-content: center;
   text-align: center;
 }
+
+/* Space between the crossover reason and its "skipped" badge. */
+.skip-note {
+  margin-left: 14px;
+}
